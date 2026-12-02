@@ -1,0 +1,4 @@
+# DEVRIDAIM APEX
+- MAX_GUN_ADIMI = 1
+- MIN_HABER_SANIYE = 30
+- Hassasiyet = 0.01
