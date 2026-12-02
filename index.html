@@ -1,0 +1,631 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DEVRIDAIM APEX</title>
+    <style>
+        :root {
+            --bg-color: #0d1117;
+            --text-color: #c9d1d9;
+            --primary-color: #58a6ff;
+            --success-color: #3fb950;
+            --danger-color: #f85149;
+            --border-color: #30363d;
+            --panel-bg: #161b22;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            margin: 0;
+            display: flex;
+            flex-direction: column;
+            height: 100vh;
+            overflow: hidden;
+        }
+
+        header {
+            padding: 10px 20px;
+            background-color: var(--panel-bg);
+            border-bottom: 1px solid var(--border-color);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .container {
+            display: grid;
+            grid-template-columns: 300px 1fr 300px;
+            flex: 1;
+            overflow: hidden;
+        }
+
+        .panel {
+            background-color: var(--panel-bg);
+            border: 1px solid var(--border-color);
+            margin: 5px;
+            padding: 10px;
+            display: flex;
+            flex-direction: column;
+            overflow-y: auto;
+        }
+
+        #chart-container {
+            flex: 1;
+            position: relative;
+            background-color: #000;
+        }
+
+        canvas {
+            width: 100%;
+            height: 100%;
+        }
+
+        .stats {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+
+        .stat-box {
+            background-color: var(--bg-color);
+            padding: 10px;
+            border-radius: 4px;
+            border: 1px solid var(--border-color);
+        }
+
+        .btn {
+            padding: 10px;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-weight: bold;
+            margin-bottom: 5px;
+            text-align: center;
+        }
+
+        .btn-buy { background-color: var(--success-color); color: white; }
+        .btn-sell { background-color: var(--danger-color); color: white; }
+        .btn-short { background-color: #f0883e; color: white; }
+        .btn-intel { background-color: var(--primary-color); color: white; }
+
+        .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+        .package-item {
+            padding: 8px;
+            margin-bottom: 5px;
+            border: 1px solid var(--border-color);
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+
+        .package-item.active {
+            background-color: var(--primary-color);
+            color: white;
+        }
+
+        #intel-list {
+            font-size: 0.9em;
+        }
+
+        .intel-item {
+            border-left: 4px solid var(--primary-color);
+            padding: 5px 10px;
+            margin-bottom: 10px;
+            background-color: #21262d;
+        }
+
+        .intel-timer {
+            font-weight: bold;
+            color: var(--danger-color);
+        }
+
+        .lang-select {
+            background: var(--bg-color);
+            color: var(--text-color);
+            border: 1px solid var(--border-color);
+            padding: 5px;
+        }
+
+        .history-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.8em;
+        }
+
+        .history-table th, .history-table td {
+            text-align: left;
+            padding: 4px;
+            border-bottom: 1px solid var(--border-color);
+        }
+    </style>
+</head>
+<body>
+
+<header>
+    <div id="game-title">DEVRIDAIM APEX</div>
+    <div>
+        <span id="label-balance">Bakiye</span>: <span id="balance">1000.00</span> $
+        <select id="lang-selector" class="lang-select" onchange="changeLang(this.value)">
+            <option value="tr">TR</option>
+            <option value="en">EN</option>
+            <option value="de">DE</option>
+            <option value="fr">FR</option>
+            <option value="es">ES</option>
+            <option value="it">IT</option>
+            <option value="ru">RU</option>
+            <option value="zh">ZH</option>
+        </select>
+    </div>
+</header>
+
+<div class="container">
+    <!-- Sol Panel: Paketler ve İşlemler -->
+    <div class="panel">
+        <h3 id="label-packages">Paketler</h3>
+        <div id="package-list">
+            <div class="package-item active" onclick="selectPackage('PK-01')">PK-01: Alpha</div>
+            <div class="package-item" onclick="selectPackage('PK-02')">PK-02: Beta</div>
+            <div class="package-item" onclick="selectPackage('PK-03')">PK-03: Gamma</div>
+            <div class="package-item" onclick="selectPackage('PK-04')">PK-04: Delta</div>
+            <div class="package-item" onclick="selectPackage('PK-05')">PK-05: Epsilon</div>
+        </div>
+
+        <h3 id="label-trade">İşlem</h3>
+        <div class="stats">
+            <div class="stat-box">
+                <div id="label-price">Fiyat</div>
+                <div id="current-price">0.00</div>
+            </div>
+            <div class="stat-box">
+                <div id="label-asset">Varlık</div>
+                <div id="current-asset">0.00</div>
+            </div>
+        </div>
+        <input type="number" id="trade-amount" value="1" step="1" min="1" style="width: 100%; padding: 10px; margin-bottom: 10px; box-sizing: border-box; background: #000; color: #fff; border: 1px solid var(--border-color);">
+        <button class="btn btn-buy" onclick="trade('buy')" id="btn-buy">AL</button>
+        <button class="btn btn-sell" onclick="trade('sell')" id="btn-sell">SAT</button>
+        <button class="btn btn-short" onclick="trade('short')" id="btn-short">SHORT AÇ</button>
+        
+        <h3 id="label-portfolio">Portföy</h3>
+        <div id="portfolio-list">
+            <!-- Portföy içeriği buraya gelecek -->
+        </div>
+    </div>
+
+    <!-- Orta Panel: Grafik -->
+    <div class="panel" id="chart-container">
+        <canvas id="priceChart"></canvas>
+    </div>
+
+    <!-- Sağ Panel: İstihbarat ve Geçmiş -->
+    <div class="panel">
+        <h3 id="label-intel">İstihbarat Teyidi</h3>
+        <div id="intel-list">
+            <!-- İstihbarat mesajları -->
+        </div>
+
+        <h3 id="label-history">İşlem Geçmişi</h3>
+        <table class="history-table">
+            <thead>
+                <tr>
+                    <th id="th-time">Zaman</th>
+                    <th id="th-type">Tip</th>
+                    <th id="th-price">Fiyat</th>
+                </tr>
+            </thead>
+            <tbody id="history-body">
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<script>
+    const translations = {
+        tr: {
+            title: "DEVRIDAIM APEX",
+            balance: "Bakiye",
+            packages: "Paketler",
+            trade: "İşlem",
+            price: "Fiyat",
+            asset: "Varlık",
+            buy: "AL",
+            sell: "SAT",
+            short: "SHORT AÇ",
+            portfolio: "Portföy",
+            intel: "İstihbarat Teyidi",
+            history: "İşlem Geçmişi",
+            time: "Zaman",
+            type: "Tip",
+            confirm: "Teyit Et",
+            confirmed: "Teyit Edildi",
+            locked: "KİLİTLİ",
+            msg_intel: "Yeni istihbarat mevcut!",
+            short_pos: "Short Pozisyonu"
+        },
+        en: {
+            title: "DEVRIDAIM APEX",
+            balance: "Balance",
+            packages: "Packages",
+            trade: "Trade",
+            price: "Price",
+            asset: "Asset",
+            buy: "BUY",
+            sell: "SELL",
+            short: "OPEN SHORT",
+            portfolio: "Portfolio",
+            intel: "Intelligence Confirmation",
+            history: "Trade History",
+            time: "Time",
+            type: "Type",
+            confirm: "Confirm",
+            confirmed: "Confirmed",
+            locked: "LOCKED",
+            msg_intel: "New intelligence available!",
+            short_pos: "Short Position"
+        },
+        de: {
+            title: "DEVRIDAIM APEX",
+            balance: "Kontostand",
+            packages: "Pakete",
+            trade: "Handel",
+            price: "Preis",
+            asset: "Anlage",
+            buy: "KAUFEN",
+            sell: "VERKAUFEN",
+            short: "SHORT ÖFFNEN",
+            portfolio: "Portfolio",
+            intel: "Geheimdienstbestätigung",
+            history: "Handelsverlauf",
+            time: "Zeit",
+            type: "Typ",
+            confirm: "Bestätigen",
+            confirmed: "Bestätigt",
+            locked: "GESPERRT",
+            msg_intel: "Neue Geheimdienstinformationen verfügbar!",
+            short_pos: "Short-Position"
+        },
+        fr: {
+            title: "DEVRIDAIM APEX",
+            balance: "Solde",
+            packages: "Forfaits",
+            trade: "Transaction",
+            price: "Prix",
+            asset: "Actif",
+            buy: "ACHETER",
+            sell: "VENDRE",
+            short: "OUVRIR SHORT",
+            portfolio: "Portefeuille",
+            intel: "Confirmation du Renseignement",
+            history: "Historique",
+            time: "Heure",
+            type: "Type",
+            confirm: "Confirmer",
+            confirmed: "Confirmé",
+            locked: "VERROUILLÉ",
+            msg_intel: "Nouveau renseignement disponible !",
+            short_pos: "Position Short"
+        },
+        es: {
+            title: "DEVRIDAIM APEX",
+            balance: "Saldo",
+            packages: "Paquetes",
+            trade: "Operación",
+            price: "Precio",
+            asset: "Activo",
+            buy: "COMPRAR",
+            sell: "VENDER",
+            short: "ABRIR SHORT",
+            portfolio: "Cartera",
+            intel: "Confirmación de Inteligencia",
+            history: "Historial",
+            time: "Hora",
+            type: "Tipo",
+            confirm: "Confirmar",
+            confirmed: "Confirmado",
+            locked: "BLOQUEADO",
+            msg_intel: "¡Nueva inteligencia disponible!",
+            short_pos: "Posición Short"
+        },
+        it: {
+            title: "DEVRIDAIM APEX",
+            balance: "Saldo",
+            packages: "Pacchetti",
+            trade: "Scambio",
+            price: "Prezzo",
+            asset: "Attività",
+            buy: "COMPRA",
+            sell: "VENDI",
+            short: "APRI SHORT",
+            portfolio: "Portafoglio",
+            intel: "Conferma Intelligence",
+            history: "Cronologia",
+            time: "Ora",
+            type: "Tipo",
+            confirm: "Conferma",
+            confirmed: "Confermato",
+            locked: "BLOCCATO",
+            msg_intel: "Nuova intelligence disponibile!",
+            short_pos: "Posizione Short"
+        },
+        ru: {
+            title: "DEVRIDAIM APEX",
+            balance: "Баланс",
+            packages: "Пакеты",
+            trade: "Сделка",
+            price: "Цена",
+            asset: "Актив",
+            buy: "КУПИТЬ",
+            sell: "ПРОДАТЬ",
+            short: "ОТКРЫТЬ ШОРТ",
+            portfolio: "Портфель",
+            intel: "Подтверждение разведки",
+            history: "История сделок",
+            time: "Время",
+            type: "Тип",
+            confirm: "Подтвердить",
+            confirmed: "Подтверждено",
+            locked: "ЗАБЛОКИРОВАНО",
+            msg_intel: "Доступны новые разведданные!",
+            short_pos: "Шорт-позиция"
+        },
+        zh: {
+            title: "DEVRIDAIM APEX",
+            balance: "余额",
+            packages: "套组",
+            trade: "交易",
+            price: "价格",
+            asset: "资产",
+            buy: "买入",
+            sell: "卖出",
+            short: "做空",
+            portfolio: "投资组合",
+            intel: "情报确认",
+            history: "交易历史",
+            time: "时间",
+            type: "类型",
+            confirm: "确认",
+            confirmed: "已确认",
+            locked: "已锁定",
+            msg_intel: "有新的情报！",
+            short_pos: "空头持仓"
+        }
+    };
+
+    let currentLang = 'tr';
+    let balance = 1000.00;
+    let currentPackage = 'PK-01';
+    let assets = {
+        'PK-01': { amount: 0, shorts: 0, price: 100.00, history: [100.00] },
+        'PK-02': { amount: 0, shorts: 0, price: 250.00, history: [250.00] },
+        'PK-03': { amount: 0, shorts: 0, price: 500.00, history: [500.00] },
+        'PK-04': { amount: 0, shorts: 0, price: 1000.00, history: [1000.00] },
+        'PK-05': { amount: 0, shorts: 0, price: 2500.00, history: [2500.00] }
+    };
+
+    const canvas = document.getElementById('priceChart');
+    const ctx = canvas.getContext('2d');
+    let intelList = [];
+
+    function changeLang(lang) {
+        currentLang = lang;
+        const t = translations[lang];
+        document.getElementById('game-title').innerText = t.title;
+        document.getElementById('label-balance').innerText = t.balance;
+        document.getElementById('label-packages').innerText = t.packages;
+        document.getElementById('label-trade').innerText = t.trade;
+        document.getElementById('label-price').innerText = t.price;
+        document.getElementById('label-asset').innerText = t.asset;
+        document.getElementById('btn-buy').innerText = t.buy;
+        document.getElementById('btn-sell').innerText = t.sell;
+        document.getElementById('btn-short').innerText = t.short;
+        document.getElementById('label-portfolio').innerText = t.portfolio;
+        document.getElementById('label-intel').innerText = t.intel;
+        document.getElementById('label-history').innerText = t.history;
+        document.getElementById('th-time').innerText = t.time;
+        document.getElementById('th-type').innerText = t.type;
+        document.getElementById('th-price').innerText = t.price;
+        updatePortfolioUI();
+        updateIntelUI();
+    }
+
+    function selectPackage(pkg) {
+        currentPackage = pkg;
+        document.querySelectorAll('.package-item').forEach(el => {
+            el.classList.remove('active');
+            if(el.innerText.includes(pkg)) el.classList.add('active');
+        });
+        updateUI();
+    }
+
+    function updateUI() {
+        const pkg = assets[currentPackage];
+        document.getElementById('balance').innerText = balance.toFixed(2);
+        document.getElementById('current-price').innerText = pkg.price.toFixed(2);
+        document.getElementById('current-asset').innerText = pkg.amount.toFixed(2);
+        updatePortfolioUI();
+    }
+
+    function updatePortfolioUI() {
+        const container = document.getElementById('portfolio-list');
+        const t = translations[currentLang];
+        container.innerHTML = '';
+        for (let key in assets) {
+            if (assets[key].amount > 0 || assets[key].shorts > 0) {
+                let div = document.createElement('div');
+                div.className = 'package-item';
+                div.style.fontSize = '0.8em';
+                let text = `${key}: ${assets[key].amount.toFixed(2)}`;
+                if(assets[key].shorts > 0) text += ` | Short: ${assets[key].shorts.toFixed(2)}`;
+                div.innerText = text;
+                container.appendChild(div);
+            }
+        }
+    }
+
+    function trade(type) {
+        const amount = parseFloat(document.getElementById('trade-amount').value);
+        const pkg = assets[currentPackage];
+        const cost = amount * pkg.price;
+
+        if (type === 'buy') {
+            if (balance >= cost) {
+                balance -= cost;
+                pkg.amount += amount;
+                addHistory(type, pkg.price);
+            }
+        } else if (type === 'sell') {
+            if (pkg.amount >= amount) {
+                balance += cost;
+                pkg.amount -= amount;
+                addHistory(type, pkg.price);
+            }
+        } else if (type === 'short') {
+            if (balance >= cost) { // Margin check
+                balance -= cost; // Lock margin
+                pkg.shorts += amount;
+                addHistory('short', pkg.price);
+            }
+        }
+        updateUI();
+    }
+
+    function addHistory(type, price) {
+        const body = document.getElementById('history-body');
+        const row = body.insertRow(0);
+        const t = translations[currentLang];
+        row.insertCell(0).innerText = new Date().toLocaleTimeString();
+        row.insertCell(1).innerText = t[type] || type;
+        row.insertCell(2).innerText = price.toFixed(2);
+    }
+
+    // Grafik Çizimi
+    function drawChart() {
+        const pkg = assets[currentPackage];
+        const data = pkg.history;
+        
+        canvas.width = canvas.parentElement.clientWidth;
+        canvas.height = canvas.parentElement.clientHeight;
+
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        ctx.strokeStyle = varColor('--primary-color');
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+
+        const stepX = canvas.width / (data.length - 1);
+        const min = Math.min(...data) * 0.99;
+        const max = Math.max(...data) * 1.01;
+        const range = max - min;
+
+        data.forEach((p, i) => {
+            const x = i * stepX;
+            const y = canvas.height - ((p - min) / range) * canvas.height;
+            if (i === 0) ctx.moveTo(x, y);
+            else ctx.lineTo(x, y);
+        });
+        ctx.stroke();
+    }
+
+    function varColor(name) {
+        return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+    }
+
+    // Fiyat Simülasyonu
+    setInterval(() => {
+        for (let key in assets) {
+            let change = (Math.random() - 0.5) * (assets[key].price * 0.01);
+            assets[key].price += change;
+            if (assets[key].price < 0.01) assets[key].price = 0.01;
+            assets[key].history.push(assets[key].price);
+            if (assets[key].history.length > 50) assets[key].history.shift();
+        }
+        updateUI();
+        drawChart();
+    }, 1000);
+
+    // İstihbarat Sistemi
+    function spawnIntel() {
+        const pkgKeys = Object.keys(assets);
+        const pkg = pkgKeys[Math.floor(Math.random() * pkgKeys.length)];
+        const direction = Math.random() > 0.5 ? 'up' : 'down';
+        const id = Date.now();
+        
+        intelList.push({
+            id: id,
+            pkg: pkg,
+            dir: direction,
+            timeLeft: 30,
+            confirmed: false
+        });
+        updateIntelUI();
+    }
+
+    function updateIntelUI() {
+        const container = document.getElementById('intel-list');
+        const t = translations[currentLang];
+        container.innerHTML = '';
+        
+        intelList.forEach(intel => {
+            const div = document.createElement('div');
+            div.className = 'intel-item';
+            
+            let content = `<strong>${intel.pkg}</strong>: `;
+            if (intel.confirmed) {
+                content += intel.dir === 'up' ? '↑ BOĞA' : '↓ AYI';
+                div.style.borderColor = intel.dir === 'up' ? varColor('--success-color') : varColor('--danger-color');
+            } else {
+                content += `<span class="intel-timer">${intel.timeLeft}s</span> ${t.locked}`;
+            }
+
+            const btn = document.createElement('button');
+            btn.className = 'btn btn-intel';
+            btn.style.fontSize = '0.7em';
+            btn.style.marginLeft = '10px';
+            btn.innerText = intel.confirmed ? t.confirmed : t.confirm;
+            btn.disabled = intel.confirmed;
+            btn.onclick = () => confirmIntel(intel.id);
+
+            div.innerHTML = content;
+            div.appendChild(btn);
+            container.appendChild(div);
+        });
+    }
+
+    function confirmIntel(id) {
+        const intel = intelList.find(i => i.id === id);
+        if (intel && !intel.confirmed) {
+            intel.confirmed = true;
+            // Etki: Fiyatı manipüle et
+            setTimeout(() => {
+                const impact = intel.dir === 'up' ? 1.05 : 0.95;
+                assets[intel.pkg].price *= impact;
+            }, 2000);
+            updateIntelUI();
+        }
+    }
+
+    setInterval(() => {
+        intelList.forEach(intel => {
+            if (intel.timeLeft > 0 && !intel.confirmed) {
+                intel.timeLeft--;
+            }
+        });
+        // Süresi dolan ve teyit edilmeyenleri temizle
+        intelList = intelList.filter(intel => intel.timeLeft > 0 || intel.confirmed);
+        updateIntelUI();
+    }, 1000);
+
+    // Her 45 saniyede bir yeni istihbarat
+    setInterval(spawnIntel, 45000);
+    setTimeout(spawnIntel, 5000);
+
+    window.onresize = drawChart;
+    updateUI();
+    changeLang('tr');
+</script>
+
+</body>
+</html>
